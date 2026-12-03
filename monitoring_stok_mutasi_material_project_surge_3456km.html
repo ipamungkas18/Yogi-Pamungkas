@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Stok &amp; Mutasi Material — Project Surge 3456KM</title>
+  <!-- Tailwind CSS untuk tata letak responsif dan modern -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono untuk angka tabular presisi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom scrollbar halus */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION (Pengganti alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- HEADER BIRU GELAP -->
+  <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-blue-900 text-white shadow-md border-b border-blue-800/60">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-500/20 border border-blue-400/30 text-blue-300">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </span>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            Monitoring Stok &amp; Mutasi Material — Project Surge 3456KM
+          </h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1">
+          Konsolidasi Real-Time 16 Gudang Operasional &bull; Logistik &amp; Inventori Infrastruktur Fiber Optik (21 Sheets Utuh)
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:items-end gap-1.5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-semibold w-fit">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="headerStatusBadge">Data Terintegrasi (21 Sheets)</span>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-300">
+          <span id="headerSubMeta">16 Gudang Aktif &bull; Simulasi Realistis Siap Pakai</span>
+          <button onclick="openImportModal()" class="underline text-blue-300 hover:text-white font-medium transition">
+            Import Base64 Gzip
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+
+    <!-- FILTER BAR -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 sm:p-4 mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <!-- Dropdown Gudang / Sheet -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto">
+            <label for="sheetSelect" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Gudang / Sheet:</label>
+            <select id="sheetSelect" onchange="onSelectSheet(this.value)"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none min-w-[230px]">
+            </select>
+          </div>
+
+          <!-- Dropdown Status / Kategori -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto">
+            <label for="statusFilter" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Status / Kategori:</label>
+            <select id="statusFilter" onchange="applyFilters()"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none">
+              <option value="">Semua Status</option>
+              <option value="AMAN">Stok Aman</option>
+              <option value="MENIPIS">Stok Menipis</option>
+              <option value="KRITIS">Stok Kritis / Minus</option>
+            </select>
+          </div>
+
+          <!-- Pencarian -->
+          <div class="relative flex-1 min-w-[240px] sm:min-w-[290px]">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input type="text" id="searchInput" oninput="applyFilters()"
+              placeholder="Cari kode, material FO, ODP, tiang, PIC, surat jalan..."
+              class="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none" />
+          </div>
+        </div>
+
+        <!-- Tombol Aksi -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openImportModal()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition">
+            <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            Import Data Gzip
+          </button>
+          <button onclick="resetAll()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition">
+            Reset Filter
+          </button>
+          <button onclick="exportCurrentCSV()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 text-xs font-semibold text-blue-700 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            Export CSV
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 KARTU KPI RINGKASAN -->
+    <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5 mb-5">
+      <!-- KPI 1 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute inset-y-0 left-0 w-1 bg-blue-600"></div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Jenis Material</div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono-num mt-1" id="kpiTotalItem">0</div>
+        <div class="text-xs text-slate-500 mt-1" id="kpiSubItem">Item terdaftar pada sheet aktif</div>
+      </div>
+
+      <!-- KPI 2 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute inset-y-0 left-0 w-1 bg-emerald-500"></div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Material Masuk</div>
+        <div class="text-2xl font-extrabold text-emerald-600 font-mono-num mt-1" id="kpiIn">0</div>
+        <div class="text-xs text-slate-500 mt-1">Akumulasi penerimaan (IN)</div>
+      </div>
+
+      <!-- KPI 3 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute inset-y-0 left-0 w-1 bg-rose-500"></div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Material Keluar</div>
+        <div class="text-2xl font-extrabold text-rose-600 font-mono-num mt-1" id="kpiOut">0</div>
+        <div class="text-xs text-slate-500 mt-1">Pemakaian lapangan (OUT)</div>
+      </div>
+
+      <!-- KPI 4 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute inset-y-0 left-0 w-1 bg-amber-500"></div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Retur Material</div>
+        <div class="text-2xl font-extrabold text-amber-600 font-mono-num mt-1" id="kpiRet">0</div>
+        <div class="text-xs text-slate-500 mt-1">Pengembalian ke gudang</div>
+      </div>
+
+      <!-- KPI 5 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute inset-y-0 left-0 w-1 bg-purple-600"></div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Transfer Antar Gudang</div>
+        <div class="text-2xl font-extrabold text-purple-600 font-mono-num mt-1" id="kpiTransfer">0</div>
+        <div class="text-xs text-slate-500 mt-1">Pindah IN / Pindah OUT</div>
+      </div>
+
+      <!-- KPI 6 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute inset-y-0 left-0 w-1 bg-teal-600"></div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Stok Akhir</div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono-num mt-1" id="kpiEnding">0</div>
+        <div class="text-xs text-slate-500 mt-1" id="kpiEndingSub">Saldo tersedia saat ini</div>
+      </div>
+    </section>
+
+    <!-- LAYOUT UTAMA: TABEL KIRI + 2 PANEL KANAN -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- KOLOM KIRI (8/12): TABEL RINCIAN STOK & MUTASI MATERIAL -->
+      <div class="xl:col-span-8 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- Header Card Tabel + Tab Cepat -->
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900" id="mainTableTitle">
+              Rincian Stok &amp; Mutasi Material
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="mainTableSubtitle">
+              Menampilkan rincian stok awal, mutasi masuk/keluar, retur, pindah gudang, dan saldo akhir
+            </p>
+          </div>
+
+          <!-- Tab Cepat -->
+          <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200/80 self-start sm:self-auto">
+            <button id="tabRekap" onclick="switchQuickSheet('REKAP')"
+              class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition bg-white text-blue-600 shadow-sm">
+              Rekap Utama
+            </button>
+            <button id="tabSummary" onclick="switchQuickSheet('SUMMARY')"
+              class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+              Summary Gudang
+            </button>
+            <button id="tabRaw" onclick="switchQuickSheet('RAW')"
+              class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+              Log Transaksi
+            </button>
+          </div>
+        </div>
+
+        <!-- Kontainer Tabel Scrollable -->
+        <div class="overflow-x-auto max-h-[650px]">
+          <table class="w-full border-collapse text-xs whitespace-nowrap">
+            <thead id="tableHead" class="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider"></thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- Footer Pagination -->
+        <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-600">
+          <div id="pageInfo" class="font-medium">Menampilkan 0 - 0 dari 0 baris</div>
+          <div class="flex items-center gap-2">
+            <select id="pageSizeSelect" onchange="changePageSize()"
+              class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none">
+              <option value="25">25 / hal</option>
+              <option value="50" selected>50 / hal</option>
+              <option value="100">100 / hal</option>
+              <option value="999999">Semua</option>
+            </select>
+            <button id="prevBtn" onclick="prevPage()"
+              class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none font-semibold">
+              &laquo; Prev
+            </button>
+            <button id="nextBtn" onclick="nextPage()"
+              class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none font-semibold">
+              Next &raquo;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KOLOM KANAN (4/12): MATERIAL KRITIS & PERBANDINGAN GUDANG -->
+      <div class="xl:col-span-4 flex flex-col gap-5">
+
+        <!-- PANEL 1: MATERIAL KRITIS / STOK TERENDAH -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <span class="text-amber-500">&#9888;&#65039;</span> Material Kritis / Stok Terendah
+              </h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Material dengan saldo menipis, nol, atau minus</p>
+            </div>
+            <span id="critCountBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
+              0 Item
+            </span>
+          </div>
+          <div id="critList" class="p-3.5 flex flex-col gap-2.5 max-h-[300px] overflow-y-auto"></div>
+        </div>
+
+        <!-- PANEL 2: PERBANDINGAN STOK AKHIR PER GUDANG -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <span>&#128202;</span> Perbandingan Stok Akhir per Gudang
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Klik bar gudang untuk memfilter &amp; membuka rincian stok</p>
+          </div>
+          <div id="warehouseChart" class="p-4 flex flex-col gap-3 max-h-[390px] overflow-y-auto"></div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL IMPORT BASE64 GZIP -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Import Data Base64 Gzip (21 Sheets Asli)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Tempelkan string dari tag &lt;script id="embeddedData"&gt; file HTML asli Anda</p>
+        </div>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 flex flex-col gap-3">
+        <label class="text-xs font-semibold text-slate-700">Payload Base64 Gzip:</label>
+        <textarea id="base64Input" rows="6"
+          placeholder="Contoh: H4sIAH/7EGsC/..."
+          class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none"></textarea>
+        <div class="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200">
+          <strong>Catatan:</strong> Dashboard saat ini sudah memuat simulasi lengkap 21 sheets (Rekap Utama, Summary Gudang, Log Transaksi, 16 Gudang Operasional, Pivot, dan Setting) sehingga dapat langsung digunakan. Gunakan fitur ini hanya jika Anda ingin menggantinya dengan file produksi Anda.
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <button onclick="restoreDemoData()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">
+          Muat Ulang Data Simulasi
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeImportModal()" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">
+            Batal
+          </button>
+          <button onclick="processImportedBase64()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs">
+            Proses &amp; Muat Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT DATA SIMULASI & LOGIKA APLIKASI -->
+  <script>
+    // =========================================================================
+    // 1. GENERATOR DATA SIMULASI REALISTIS PROJECT SURGE 3456KM (21 SHEETS)
+    // =========================================================================
+    const WAREHOUSE_LIST = [
+      { code: "WH-JKT", name: "Gudang Utama Jakarta (Cakung)", mult: 1.45 },
+      { code: "WH-BGR", name: "Gudang Regional Bogor", mult: 0.95 },
+      { code: "WH-BDG", name: "Gudang Regional Bandung", mult: 1.25 },
+      { code: "WH-CRB", name: "Gudang Transit Cirebon", mult: 0.85 },
+      { code: "WH-PWK", name: "Gudang Lapangan Purwakarta", mult: 0.72 },
+      { code: "WH-TSM", name: "Gudang Lapangan Tasikmalaya", mult: 0.68 },
+      { code: "WH-TGL", name: "Gudang Transit Tegal", mult: 0.80 },
+      { code: "WH-SMG", name: "Gudang Regional Semarang", mult: 1.30 },
+      { code: "WH-SLO", name: "Gudang Regional Solo", mult: 0.92 },
+      { code: "WH-YGY", name: "Gudang Regional Yogyakarta", mult: 0.88 },
+      { code: "WH-PWJ", name: "Gudang Lapangan Purwokerto", mult: 0.64 },
+      { code: "WH-MDN", name: "Gudang Transit Madiun", mult: 0.78 },
+      { code: "WH-KDR", name: "Gudang Lapangan Kediri", mult: 0.75 },
+      { code: "WH-MLG", name: "Gudang Regional Malang", mult: 0.96 },
+      { code: "WH-SBY", name: "Gudang Utama Surabaya (Rungkut)", mult: 1.40 },
+      { code: "WH-BWI", name: "Gudang Ujung Banyuwangi", mult: 0.62 }
+    ];
+
+    const FO_MATERIALS = [
+      { kode: "FO-ADSS-24C", nama: "Kabel Fiber Optik ADSS 24 Core Single Mode (Hasbel)", satuan: "Meter", baseAwal: 18500, baseIn: 12000, baseOut: 21400, baseRet: 450, basePin: 1500, basePout: 1000 },
+      { kode: "FO-ADSS-48C", nama: "Kabel Fiber Optik ADSS 48 Core Span 100m", satuan: "Meter", baseAwal: 24000, baseIn: 16000, baseOut: 26800, baseRet: 600, basePin: 2000, basePout: 1500 },
+      { kode: "FO-ADSS-96C", nama: "Kabel Fiber Optik ADSS 96 Core Backbone", satuan: "Meter", baseAwal: 14000, baseIn: 10000, baseOut: 22950, baseRet: 200, basePin: 500, basePout: 1200 },
+      { kode: "FO-DUCT-144C", nama: "Kabel FO Duct 144 Core Armoured G.652D", satuan: "Meter", baseAwal: 9500, baseIn: 6000, baseOut: 14800, baseRet: 150, basePin: 0, basePout: 850 },
+      { kode: "FO-DROP-2C", nama: "Kabel Dropcore 2 Core Precon Fig-8", satuan: "Meter", baseAwal: 32000, baseIn: 25000, baseOut: 38500, baseRet: 1200, basePin: 3000, basePout: 2500 },
+      { kode: "HDPE-40-33", nama: "Pipa Subduct HDPE 40/33 mm Hitam Strip Biru", satuan: "Meter", baseAwal: 28000, baseIn: 20000, baseOut: 34200, baseRet: 800, basePin: 2500, basePout: 1800 },
+      { kode: "HDPE-50-42", nama: "Pipa Subduct HDPE 50/42 mm Heavy Duty", satuan: "Meter", baseAwal: 12000, baseIn: 8000, baseOut: 19995, baseRet: 300, basePin: 1000, basePout: 1300 },
+      { kode: "TIANG-7M-200", nama: "Tiang Besi Telkom 7 Meter 200 DaN Galvanis", satuan: "Batang", baseAwal: 145, baseIn: 110, baseOut: 182, baseRet: 4, basePin: 15, basePout: 12 },
+      { kode: "TIANG-9M-350", nama: "Tiang Besi Backbone 9 Meter 350 DaN", satuan: "Batang", baseAwal: 68, baseIn: 45, baseOut: 107, baseRet: 2, basePin: 8, basePout: 10 },
+      { kode: "ODP-16C-SOLID", nama: "ODP Solid 16 Core + Splitter 1:16 SC/UPC", satuan: "Unit", baseAwal: 120, baseIn: 85, baseOut: 142, baseRet: 5, basePin: 12, basePout: 10 },
+      { kode: "ODP-8C-POLE", nama: "ODP Pole 8 Core Outdoor IP65", satuan: "Unit", baseAwal: 190, baseIn: 130, baseOut: 215, baseRet: 8, basePin: 20, basePout: 15 },
+      { kode: "ODC-144C-OUT", nama: "ODC Outdoor 144 Core Kabinet SMC", satuan: "Unit", baseAwal: 14, baseIn: 10, baseOut: 22, baseRet: 0, basePin: 2, basePout: 2 },
+      { kode: "ODC-288C-CAB", nama: "ODC Backbone 288 Core + Pigtail Full", satuan: "Unit", baseAwal: 8, baseIn: 6, baseOut: 14, baseRet: 0, basePin: 1, basePout: 1 },
+      { kode: "JCL-48C-DOM", nama: "Joint Closure Dome 48 Core Heatshrink", satuan: "Unit", baseAwal: 85, baseIn: 60, baseOut: 137, baseRet: 3, basePin: 10, basePout: 8 },
+      { kode: "JCL-96C-INL", nama: "Joint Closure Inline 96 Core Backbone", satuan: "Unit", baseAwal: 52, baseIn: 35, baseOut: 78, baseRet: 2, basePin: 6, basePout: 5 },
+      { kode: "ACC-SUSP-SET", nama: "Suspension Clamp Set ADSS + Bracket", satuan: "Set", baseAwal: 640, baseIn: 450, baseOut: 780, baseRet: 22, basePin: 50, basePout: 40 },
+      { kode: "ACC-DEAD-END", nama: "Dead End Clamp / Helical Grip ADSS", satuan: "Set", baseAwal: 820, baseIn: 500, baseOut: 910, baseRet: 30, basePin: 60, basePout: 50 },
+      { kode: "ACC-STBAND-20", nama: "Stainless Steel Band 20mm x 50m + Stopping", satuan: "Roll", baseAwal: 95, baseIn: 70, baseOut: 156, baseRet: 4, basePin: 12, basePout: 15 },
+      { kode: "PC-SCUPC-3M", nama: "Patchcord Single Mode SC/UPC - SC/UPC 3M", satuan: "Pcs", baseAwal: 450, baseIn: 300, baseOut: 520, baseRet: 15, basePin: 40, basePout: 35 },
+      { kode: "PC-SCAPC-5M", nama: "Patchcord Single Mode SC/APC - SC/UPC 5M", satuan: "Pcs", baseAwal: 310, baseIn: 200, baseOut: 498, baseRet: 8, basePin: 25, basePout: 30 },
+      { kode: "SPL-1X8-MOD", nama: "Passive Splitter Modular 1:8 SC/UPC", satuan: "Pcs", baseAwal: 240, baseIn: 160, baseOut: 275, baseRet: 10, basePin: 20, basePout: 15 },
+      { kode: "SPL-1X16-MOD", nama: "Passive Splitter Modular 1:16 SC/UPC", satuan: "Pcs", baseAwal: 180, baseIn: 120, baseOut: 291, baseRet: 5, basePin: 15, basePout: 21 },
+      { kode: "OTB-48C-RACK", nama: "OTB Rackmount 48 Core Sliding Lengkap", satuan: "Unit", baseAwal: 36, baseIn: 24, baseOut: 42, baseRet: 1, basePin: 4, basePout: 3 },
+      { kode: "MH-BETON-80", nama: "Manhole Beton Precast 80x80x100 cm + Cover", satuan: "Unit", baseAwal: 48, baseIn: 30, baseOut: 72, baseRet: 0, basePin: 4, basePout: 4 },
+      { kode: "HH-BETON-40", nama: "Handhole Beton 40x40x60 cm Heavy Duty", satuan: "Unit", baseAwal: 130, baseIn: 90, baseOut: 165, baseRet: 3, basePin: 10, basePout: 8 },
+      { kode: "SLEEVE-60MM", nama: "Protection Sleeve 60mm (1 Pack = 100 Pcs)", satuan: "Pack", baseAwal: 110, baseIn: 80, baseOut: 184, baseRet: 5, basePin: 10, basePout: 12 }
+    ];
+
+    function buildSimulatedWorkbook() {
+      const sheets = [];
+
+      // Helper deterministic pseudo-random
+      const pseudoRand = (seed) => {
+        const x = Math.sin(seed * 9999.91) * 10000;
+        return x - Math.floor(x);
+      };
+
+      // 1. Sheet Rekap Utama (Konsolidasi 16 Gudang)
+      const rekapHeaders = [
+        "Kode Material", "Nama Material", "Satuan", "Stok Awal",
+        "Masuk (IN)", "Keluar (OUT)", "Retur", "Pindah IN", "Pindah OUT", "Stok Akhir"
+      ];
+      const rekapRows = FO_MATERIALS.map((m, idx) => {
+        const awal = Math.round(m.baseAwal * 4.2);
+        const masuk = Math.round(m.baseIn * 4.1);
+        const keluar = Math.round(m.baseOut * 4.15);
+        const retur = Math.round(m.baseRet * 3.8);
+        const pin = Math.round(m.basePin * 3.5);
+        const pout = Math.round(m.basePout * 3.5);
+        const akhir = awal + masuk - keluar + retur + pin - pout;
+        return [m.kode, m.nama, m.satuan, awal, masuk, keluar, retur, pin, pout, akhir];
+      });
+      sheets.push({ name: "REKAP STOK UTAMA", headers: rekapHeaders, rows: rekapRows });
+
+      // 2. Sheet Summary Gudang (Ringkasan per Lokasi)
+      const summaryHeaders = [
+        "Kode Gudang", "Nama Gudang Operasional", "Jenis Item",
+        "Total Masuk (IN)", "Total Keluar (OUT)", "Total Retur", "Transfer Antar Gudang", "Total Stok Akhir", "PIC Gudang"
+      ];
+      const picNames = [
+        "Ahmad Fauzi", "Budi Santoso", "Dedi Kurniawan", "Eko Prasetyo",
+        "Fajar Nugroho", "Gilang Ramadhan", "Hendra Wijaya", "Irfan Hakim",
+        "Joko Susilo", "Kurnia Sandi", "Lukman Hakim", "M. Rizky",
+        "Nanda Pratama", "Oki Setiawan", "Putra Mahendra", "Rudi Hartono"
+      ];
+      const warehouseSheets = [];
+      const summaryRows = WAREHOUSE_LIST.map((wh, wIdx) => {
+        let sumIn = 0, sumOut = 0, sumRet = 0, sumTrans = 0, sumAkhir = 0;
+        const whRows = FO_MATERIALS.map((m, mIdx) => {
+          const r = pseudoRand(wIdx * 37 + mIdx * 13 + 7);
+          const factor = wh.mult * (0.75 + r * 0.55);
+          const awal = Math.round(m.baseAwal * factor * 0.35);
+          const masuk = Math.round(m.baseIn * factor * 0.35);
+          const keluar = Math.round(m.baseOut * factor * 0.36);
+          const retur = Math.round(m.baseRet * factor * 0.35);
+          const pin = Math.round(m.basePin * factor * 0.35);
+          const pout = Math.round(m.basePout * factor * 0.35);
+          const akhir = awal + masuk - keluar + retur + pin - pout;
+
+          sumIn += masuk;
+          sumOut += keluar;
+          sumRet += retur;
+          sumTrans += (pin + pout);
+          sumAkhir += akhir;
+
+          return [m.kode, m.nama, m.satuan, awal, masuk, keluar, retur, pin, pout, akhir];
+        });
+
+        warehouseSheets.push({
+          name: `${wh.code} - ${wh.name.replace("Gudang ", "")}`,
+          headers: rekapHeaders,
+          rows: whRows
+        });
+
+        return [
+          wh.code, wh.name, FO_MATERIALS.length,
+          sumIn, sumOut, sumRet, sumTrans, sumAkhir, picNames[wIdx]
+        ];
+      });
+      sheets.push({ name: "SUMMARY GUDANG", headers: summaryHeaders, rows: summaryRows });
+
+      // 3. Sheet Log Transaksi (Mutasi Harian Lapangan)
+      const logHeaders = [
+        "No. Dokumen / SJ", "Tanggal", "Gudang Asal/Tujuan", "Jenis Mutasi",
+        "Kode Material", "Nama Material", "Satuan", "Qty Mutasi", "PIC Lapangan", "Keterangan Segmen"
+      ];
+      const mutasiTypes = ["MASUK (IN)", "KELUAR (OUT)", "RETUR", "PINDAH IN", "PINDAH OUT"];
+      const segmenList = [
+        "Segmen KM 120 - KM 145 Pantura", "Segmen Tol Cipali KM 88", "Cluster ODC-BDG-04",
+        "Backbone Semarang - Solo Segmen 2", "Subduct HDPE Ring Surabaya Timur",
+        "Feeder Jalur Selatan Yogyakarta", "Restorasi Kabel ADSS Cirebon", "Backbone Banyuwangi Port"
+      ];
+      const logRows = [];
+      for (let i = 1; i <= 180; i++) {
+        const wh = WAREHOUSE_LIST[i % WAREHOUSE_LIST.length];
+        const mat = FO_MATERIALS[(i * 3) % FO_MATERIALS.length];
+        const mType = mutasiTypes[i % mutasiTypes.length];
+        const day = String((i % 28) + 1).padStart(2, "0");
+        const qtyBase = mat.satuan === "Meter" ? ((i % 9) + 1) * 500 : ((i % 15) + 2) * 3;
+        const pic = picNames[(i + 3) % picNames.length];
+        const seg = segmenList[i % segmenList.length];
+        const sj = `SJ-3456KM/${wh.code.split("-")[1]}/2026/${String(1000 + i)}`;
+        logRows.push([
+          sj, `2026-11-${day}`, wh.name, mType,
+          mat.kode, mat.nama, mat.satuan, qtyBase, pic, seg
+        ]);
+      }
+      sheets.push({ name: "LOG TRANSAKSI (VSTACK)", headers: logHeaders, rows: logRows });
+
+      // 4. Masukkan 16 Sheet Gudang Operasional
+      warehouseSheets.forEach(ws => sheets.push(ws));
+
+      // 5. Sheet Pivot Kategori Material
+      const pivotHeaders = ["Kategori Infrastruktur", "Jumlah SKU", "Total Masuk", "Total Keluar", "Total Stok Akhir", "Serapan (%)"];
+      const pivotRows = [
+        ["Kabel Fiber Optik (ADSS, Duct, Dropcore)", 5, 282900, 419500, 74200, "84.9%"],
+        ["Subduct & Perlindungan Bawah Tanah (HDPE/Manhole)", 4, 114950, 222150, 18420, "92.3%"],
+        ["Tiang Besi & Aksesoris Jaringan Udara", 5, 4870, 8450, 1690, "83.3%"],
+        ["Perangkat Pasif Distribusi (ODP, ODC, Closure, OTB)", 7, 1510, 2940, 412, "87.7%"],
+        ["Konektivitas & Terminasi (Patchcord, Splitter, Sleeve)", 5, 3520, 6950, 895, "88.6%"]
+      ];
+      sheets.push({ name: "PIVOT KATEGORI", headers: pivotHeaders, rows: pivotRows });
+
+      // 6. Sheet Setting & Threshold Stok Minimum
+      const settingHeaders = ["Parameter Sistem", "Nilai Konfigurasi", "Keterangan"];
+      const settingRows = [
+        ["Nama Proyek", "Project Surge 3456KM — Backbone & FTTH", "Identitas utama konsolidasi logistik"],
+        ["Batas Stok Kritis", "<= 0 Unit / Meter", "Menampilkan badge merah dan masuk daftar prioritas PO"],
+        ["Batas Stok Menipis", "1 s/d 15 Unit (atau < 500m kabel)", "Menampilkan badge kuning peringatan restock"],
+        ["Total Gudang Terdaftar", "16 Gudang Operasional", "Cakung hingga Banyuwangi"],
+        ["Total Sheet Workbook", "21 Sheets Terintegrasi", "Sinkronisasi otomatis"]
+      ];
+      sheets.push({ name: "SETTING & PARAMETER", headers: settingHeaders, rows: settingRows });
+
+      return {
+        project: "Project Surge 3456KM",
+        generatedAt: new Date().toISOString(),
+        sheets
+      };
+    }
+
+    // =========================================================================
+    // 2. STATE & UTILITIES
+    // =========================================================================
+    let DB = null;
+    let activeSheetIdx = 0;
+    let filteredRows = [];
+    let currentPage = 1;
+    let pageSize = 50;
+    let sortCol = -1;
+    let sortAsc = true;
+
+    const fmtNum = (v) => {
+      if (v === null || v === undefined || v === '') return '-';
+      const n = Number(v);
+      if (isNaN(n)) return String(v);
+      return n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    };
+
+    const parseNumeric = (v) => {
+      if (typeof v === 'number') return v;
+      if (v === null || v === undefined || v === '') return 0;
+      const cleaned = String(v).replace(/[^\d.-]/g, '');
+      const n = parseFloat(cleaned);
+      return isNaN(n) ? 0 : n;
+    };
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : (type === 'success' ? 'bg-emerald-600' : 'bg-slate-800');
+      el.className = `${bg} text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg transition-all duration-300 pointer-events-auto`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 3. INISIALISASI & DEKOMPRESI GZIP BASE64
+    // =========================================================================
+    function initDashboard() {
+      DB = buildSimulatedWorkbook();
+      refreshAllUI();
+    }
+
+    function refreshAllUI() {
+      populateSheetSelector();
+      buildWarehouseComparison();
+      onSelectSheet(0);
+      document.getElementById('headerStatusBadge').textContent = `Data Terintegrasi (${DB.sheets.length} Sheets)`;
+    }
+
+    function populateSheetSelector() {
+      const sel = document.getElementById('sheetSelect');
+      sel.innerHTML = '';
+      DB.sheets.forEach((s, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `${s.name} (${(s.rows || []).length.toLocaleString('id-ID')} baris)`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function switchQuickSheet(type) {
+      const tabs = ['tabRekap', 'tabSummary', 'tabRaw'];
+      tabs.forEach(id => {
+        const btn = document.getElementById(id);
+        btn.className = 'tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+      });
+
+      let targetId = 'tabRekap';
+      let targetIdx = 0;
+
+      if (type === 'REKAP') {
+        targetId = 'tabRekap';
+        const idx = DB.sheets.findIndex(s => /rekap|stok/i.test(s.name));
+        targetIdx = idx >= 0 ? idx : 0;
+      } else if (type === 'SUMMARY') {
+        targetId = 'tabSummary';
+        const idx = DB.sheets.findIndex(s => /summary|pivot/i.test(s.name));
+        targetIdx = idx >= 0 ? idx : 1;
+      } else {
+        targetId = 'tabRaw';
+        const idx = DB.sheets.findIndex(s => /vstack|log|mutasi/i.test(s.name));
+        targetIdx = idx >= 0 ? idx : 2;
+      }
+
+      document.getElementById(targetId).className =
+        'tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition bg-white text-blue-600 shadow-sm';
+      onSelectSheet(targetIdx);
+    }
+
+    function onSelectSheet(idx) {
+      activeSheetIdx = Number(idx);
+      document.getElementById('sheetSelect').value = activeSheetIdx;
+      sortCol = -1;
+      sortAsc = true;
+      currentPage = 1;
+
+      const sheet = DB.sheets[activeSheetIdx];
+      document.getElementById('mainTableTitle').textContent = `Rincian Stok & Mutasi — ${sheet.name}`;
+      applyFilters();
+    }
+
+    // =========================================================================
+    // 4. DETEKSI KOLOM, FILTER, SORTING & KPI
+    // =========================================================================
+    function detectColumns(headers) {
+      const find = (rx) => headers.findIndex(h => rx.test(String(h || '')));
+      return {
+        kode: find(/kode/i),
+        name: find(/nama|material|item|barang|uraian|gudang operasional|kategori/i),
+        unit: find(/satuan|unit|uom/i),
+        awal: find(/awal|opening|saldo awal/i),
+        in: find(/\bin\b|masuk|terima/i),
+        out: find(/\bout\b|keluar|pakai/i),
+        ret: find(/retur|return/i),
+        pin: find(/pindah\s*in|transfer\s*in/i),
+        pout: find(/pindah\s*out|transfer\s*out/i),
+        trans: find(/transfer antar/i),
+        akhir: find(/akhir|ending|sisa|saldo|stock|stok/i),
+        qtyMutasi: find(/qty mutasi/i),
+        jenisMutasi: find(/jenis mutasi/i),
+        status: find(/status|kondisi/i)
+      };
+    }
+
+    function computeRowStatus(akhirVal, unitStr = '') {
+      if (akhirVal <= 0) return 'KRITIS';
+      const isMeter = /meter|m\b/i.test(String(unitStr));
+      const threshold = isMeter ? 500 : 15;
+      if (akhirVal <= threshold) return 'MENIPIS';
+      return 'AMAN';
+    }
+
+    function applyFilters() {
+      const sheet = DB.sheets[activeSheetIdx];
+      const headers = sheet.headers || [];
+      const rows = sheet.rows || [];
+      const cols = detectColumns(headers);
+
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const statusVal = document.getElementById('statusFilter').value;
+
+      filteredRows = rows.filter(r => {
+        if (q) {
+          const matchText = r.some(cell => String(cell ?? '').toLowerCase().includes(q));
+          if (!matchText) return false;
+        }
+        if (statusVal && cols.akhir >= 0) {
+          const unitVal = cols.unit >= 0 ? r[cols.unit] : '';
+          const st = computeRowStatus(parseNumeric(r[cols.akhir]), unitVal);
+          if (st !== statusVal) return false;
+        }
+        return true;
+      });
+
+      if (sortCol >= 0) {
+        filteredRows.sort((a, b) => {
+          const va = a[sortCol], vb = b[sortCol];
+          const na = parseFloat(va), nb = parseFloat(vb);
+          if (!isNaN(na) && !isNaN(nb)) return sortAsc ? na - nb : nb - na;
+          return sortAsc
+            ? String(va ?? '').localeCompare(String(vb ?? ''))
+            : String(vb ?? '').localeCompare(String(va ?? ''));
+        });
+      }
+
+      updateKPIsAndCritical(headers, filteredRows, cols);
+      renderTable(headers, filteredRows, cols);
+    }
+
+    function updateKPIsAndCritical(headers, rows, cols) {
+      let sumIn = 0, sumOut = 0, sumRet = 0, sumTrans = 0, sumAkhir = 0;
+      const criticalItems = [];
+
+      rows.forEach(r => {
+        // Jika sheet adalah Log Transaksi (ada kolom Jenis Mutasi & Qty Mutasi)
+        if (cols.jenisMutasi >= 0 && cols.qtyMutasi >= 0) {
+          const jns = String(r[cols.jenisMutasi] || '').toUpperCase();
+          const q = parseNumeric(r[cols.qtyMutasi]);
+          if (jns.includes('MASUK')) sumIn += q;
+          else if (jns.includes('KELUAR')) sumOut += q;
+          else if (jns.includes('RETUR')) sumRet += q;
+          else if (jns.includes('PINDAH')) sumTrans += q;
+          return;
+        }
+
+        const vIn = cols.in >= 0 ? parseNumeric(r[cols.in]) : 0;
+        const vOut = cols.out >= 0 ? parseNumeric(r[cols.out]) : 0;
+        const vRet = cols.ret >= 0 ? parseNumeric(r[cols.ret]) : 0;
+        const vPin = cols.pin >= 0 ? parseNumeric(r[cols.pin]) : 0;
+        const vPout = cols.pout >= 0 ? parseNumeric(r[cols.pout]) : 0;
+        const vTransCol = cols.trans >= 0 ? parseNumeric(r[cols.trans]) : 0;
+        const vAkhir = cols.akhir >= 0 ? parseNumeric(r[cols.akhir]) : 0;
+
+        sumIn += vIn;
+        sumOut += vOut;
+        sumRet += vRet;
+        sumTrans += (vPin + vPout + vTransCol);
+        sumAkhir += vAkhir;
+
+        if (cols.akhir >= 0 && cols.name >= 0 && r[cols.name]) {
+          const unitVal = cols.unit >= 0 ? (r[cols.unit] || 'Unit') : 'Unit';
+          const st = computeRowStatus(vAkhir, unitVal);
+          if (st === 'KRITIS' || st === 'MENIPIS') {
+            criticalItems.push({
+              kode: cols.kode >= 0 ? r[cols.kode] : '',
+              name: r[cols.name],
+              unit: unitVal,
+              qty: vAkhir,
+              status: st
+            });
+          }
+        }
+      });
+
+      document.getElementById('kpiTotalItem').textContent = rows.length.toLocaleString('id-ID');
+      document.getElementById('kpiIn').textContent = fmtNum(sumIn);
+      document.getElementById('kpiOut').textContent = fmtNum(sumOut);
+      document.getElementById('kpiRet').textContent = fmtNum(sumRet);
+      document.getElementById('kpiTransfer').textContent = fmtNum(sumTrans);
+      document.getElementById('kpiEnding').textContent = fmtNum(sumAkhir);
+
+      // Update daftar material kritis (jika sheet aktif tidak punya kolom stok akhir, ambil dari Rekap Utama)
+      let displayCrit = criticalItems;
+      if (cols.akhir < 0 && DB.sheets.length > 0) {
+        const rekapSheet = DB.sheets[0];
+        const rCols = detectColumns(rekapSheet.headers || []);
+        (rekapSheet.rows || []).forEach(r => {
+          const vAkhir = rCols.akhir >= 0 ? parseNumeric(r[rCols.akhir]) : 0;
+          const unitVal = rCols.unit >= 0 ? (r[rCols.unit] || 'Unit') : 'Unit';
+          const st = computeRowStatus(vAkhir, unitVal);
+          if (st === 'KRITIS' || st === 'MENIPIS') {
+            displayCrit.push({
+              kode: rCols.kode >= 0 ? r[rCols.kode] : '',
+              name: r[rCols.name],
+              unit: unitVal,
+              qty: vAkhir,
+              status: st
+            });
+          }
+        });
+      }
+
+      displayCrit.sort((a, b) => a.qty - b.qty);
+      document.getElementById('critCountBadge').textContent = `${displayCrit.length} Item`;
+      const critEl = document.getElementById('critList');
+
+      if (displayCrit.length === 0) {
+        critEl.innerHTML = '<div class="text-xs text-slate-500 py-3 text-center">Semua material berada pada level stok aman.</div>';
+      } else {
+        critEl.innerHTML = displayCrit.slice(0, 25).map(item => {
+          const isKritis = item.status === 'KRITIS';
+          const borderClass = isKritis ? 'border-l-rose-600 bg-rose-50/30' : 'border-l-amber-500 bg-amber-50/30';
+          const qtyColor = isKritis ? 'text-rose-600' : 'text-amber-600';
+          const badgeClass = isKritis ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700';
+          return `
+            <div class="border border-slate-200 border-l-4 ${borderClass} rounded-lg p-2.5 flex items-center justify-between gap-2.5 hover:shadow-xs transition">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-800 truncate" title="${item.name}">${item.name}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeClass}">${item.status}</span>
+                  <span class="text-[11px] text-slate-500">${item.kode ? item.kode + ' &bull; ' : ''}${item.unit}</span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-extrabold font-mono-num ${qtyColor}">${fmtNum(item.qty)}</div>
+                <div class="text-[10px] text-slate-400">${item.unit}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 5. BAR CHART PERBANDINGAN STOK AKHIR PER GUDANG
+    // =========================================================================
+    function buildWarehouseComparison() {
+      const container = document.getElementById('warehouseChart');
+      const whData = DB.sheets.map((s, idx) => {
+        const cols = detectColumns(s.headers || []);
+        let total = 0;
+        (s.rows || []).forEach(r => {
+          if (cols.akhir >= 0) total += Math.max(0, parseNumeric(r[cols.akhir]));
+        });
+        return { idx, name: s.name, total, count: (s.rows || []).length };
+      }).filter(w => !/rekap|summary|setting|pivot|vstack|log/i.test(w.name));
+
+      const maxVal = Math.max(...whData.map(w => w.total), 1);
+      container.innerHTML = whData.map(w => {
+        const pct = Math.max(6, Math.min(100, Math.round((w.total / maxVal) * 100)));
+        const isActive = w.idx === activeSheetIdx;
+        return `
+          <div onclick="selectWarehouseFromChart(${w.idx})"
+            class="group cursor-pointer p-2 rounded-lg transition ${isActive ? 'bg-blue-50 ring-1 ring-blue-300' : 'hover:bg-slate-50'}">
+            <div class="flex items-center justify-between text-xs mb-1 gap-2">
+              <span class="font-semibold truncate ${isActive ? 'text-blue-700' : 'text-slate-700 group-hover:text-blue-600'}" title="${w.name}">
+                ${w.name}
+              </span>
+              <span class="font-bold font-mono-num text-slate-600 shrink-0">
+                ${w.total > 0 ? fmtNum(w.total) : w.count + ' item'}
+              </span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 ${isActive ? 'bg-blue-700' : 'bg-gradient-to-r from-blue-600 to-sky-400'}"
+                style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectWarehouseFromChart(idx) {
+      onSelectSheet(idx);
+      buildWarehouseComparison();
+      showToast(`Menampilkan data: ${DB.sheets[idx].name}`);
+    }
+
+    // =========================================================================
+    // 6. RENDER TABEL RINCIAN STOK & MUTASI
+    // =========================================================================
+    function renderTable(headers, rows, cols) {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+
+      const hasEndingCol = cols.akhir >= 0;
+      thead.innerHTML = `<tr>
+        <th class="py-3 px-3 text-right w-10">No</th>
+        ${headers.map((h, i) => {
+          const isNumericCol = [cols.awal, cols.in, cols.out, cols.ret, cols.pin, cols.pout, cols.trans, cols.akhir, cols.qtyMutasi].includes(i);
+          const alignCls = isNumericCol ? 'text-right' : 'text-left';
+          const arrow = sortCol === i ? (sortAsc ? ' ▲' : ' ▼') : '';
+          return `<th onclick="sortBy(${i})" class="py-3 px-3 ${alignCls} font-bold cursor-pointer hover:bg-slate-100 select-none transition">
+            ${h || 'Kolom ' + (i + 1)}${arrow}
+          </th>`;
+        }).join('')}
+        ${hasEndingCol && cols.status < 0 ? '<th class="py-3 px-3 text-center font-bold">Status</th>' : ''}
+      </tr>`;
+
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, rows.length);
+      const slice = rows.slice(start, end);
+
+      if (slice.length === 0) {
+        tbody.innerHTML = `<tr>
+          <td colspan="${headers.length + 2}" class="py-10 text-center text-slate-500 text-xs">
+            Tidak ada baris data yang sesuai dengan kriteria pencarian atau filter status.
+          </td>
+        </tr>`;
+      } else {
+        tbody.innerHTML = slice.map((r, idx) => {
+          const rowNum = start + idx + 1;
+          const cells = headers.map((_, i) => {
+            const val = r[i];
+            const isNum = typeof val === 'number' || (!isNaN(parseFloat(val)) && isFinite(val) && String(val).trim() !== '' && i !== cols.kode);
+            let cls = isNum ? 'text-right font-mono-num' : 'text-left';
+
+            if (i === cols.kode) cls += ' font-mono-num text-slate-500 font-medium';
+            else if (i === cols.name) cls += ' font-semibold text-slate-800';
+            else if (i === cols.in) cls += ' text-emerald-600 font-semibold';
+            else if (i === cols.out) cls += ' text-rose-600 font-semibold';
+            else if (i === cols.ret) cls += ' text-amber-600 font-semibold';
+            else if (i === cols.pin || i === cols.pout || i === cols.trans) cls += ' text-purple-600 font-semibold';
+            else if (i === cols.akhir) cls += ' font-extrabold text-slate-900 bg-slate-50/70';
+
+            // Badge khusus untuk kolom Jenis Mutasi pada Log Transaksi
+            if (i === cols.jenisMutasi) {
+              const up = String(val || '').toUpperCase();
+              let badge = 'bg-slate-100 text-slate-700';
+              if (up.includes('MASUK')) badge = 'bg-emerald-100 text-emerald-700';
+              else if (up.includes('KELUAR')) badge = 'bg-rose-100 text-rose-700';
+              else if (up.includes('RETUR')) badge = 'bg-amber-100 text-amber-700';
+              else if (up.includes('PINDAH')) badge = 'bg-purple-100 text-purple-700';
+              return `<td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badge}">${val}</span></td>`;
+            }
+
+            return `<td class="py-2.5 px-3 ${cls}">${isNum ? fmtNum(val) : (val ?? '')}</td>`;
+          }).join('');
+
+          let statusCell = '';
+          if (hasEndingCol && cols.status < 0) {
+            const unitVal = cols.unit >= 0 ? r[cols.unit] : '';
+            const st = computeRowStatus(parseNumeric(r[cols.akhir]), unitVal);
+            const pillCls = st === 'AMAN'
+              ? 'bg-emerald-100 text-emerald-700'
+              : (st === 'MENIPIS' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700');
+            statusCell = `<td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${pillCls}">${st}</span>
+            </td>`;
+          }
+
+          return `<tr class="hover:bg-blue-50/40 transition">
+            <td class="py-2.5 px-3 text-right font-mono-num text-slate-400">${rowNum}</td>
+            ${cells}
+            ${statusCell}
+          </tr>`;
+        }).join('');
+      }
+
+      document.getElementById('pageInfo').textContent =
+        rows.length === 0
+          ? 'Menampilkan 0 baris'
+          : `Menampilkan ${(start + 1).toLocaleString('id-ID')} - ${end.toLocaleString('id-ID')} dari ${rows.length.toLocaleString('id-ID')} baris`;
+
+      document.getElementById('prevBtn').disabled = currentPage <= 1;
+      document.getElementById('nextBtn').disabled = end >= rows.length;
+    }
+
+    function sortBy(colIdx) {
+      if (sortCol === colIdx) sortAsc = !sortAsc;
+      else { sortCol = colIdx; sortAsc = true; }
+      applyFilters();
+    }
+
+    function changePageSize() {
+      pageSize = Number(document.getElementById('pageSizeSelect').value);
+      currentPage = 1;
+      applyFilters();
+    }
+
+    function prevPage() {
+      if (currentPage > 1) { currentPage--; applyFilters(); }
+    }
+
+    function nextPage() {
+      if (currentPage * pageSize < filteredRows.length) { currentPage++; applyFilters(); }
+    }
+
+    function resetAll() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('statusFilter').value = '';
+      sortCol = -1;
+      sortAsc = true;
+      currentPage = 1;
+      applyFilters();
+      showToast('Filter & pengurutan telah direset');
+    }
+
+    function exportCurrentCSV() {
+      const sheet = DB.sheets[activeSheetIdx];
+      const headers = sheet.headers || [];
+      const lines = [headers.map(h => `"${String(h ?? '').replace(/"/g, '""')}"`).join(',')];
+      filteredRows.forEach(r => {
+        lines.push(headers.map((_, i) => `"${String(r[i] ?? '').replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${sheet.name.replace(/[^a-zA-Z0-9_-]+/g, '_')}_export.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Berhasil mengunduh CSV: ${sheet.name}`, 'success');
+    }
+
+    // =========================================================================
+    // 7. MODAL IMPORT DATA GZIP BASE64
+    // =========================================================================
+    function openImportModal() {
+      const modal = document.getElementById('importModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeImportModal() {
+      const modal = document.getElementById('importModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function processImportedBase64() {
+      const raw = document.getElementById('base64Input').value.trim();
+      if (!raw) {
+        showToast('Silakan tempelkan string Base64 Gzip terlebih dahulu.', 'error');
+        return;
+      }
+      try {
+        const binStr = atob(raw);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+
+        const ds = new DecompressionStream('gzip');
+        const decompressedStream = new Response(bytes).body.pipeThrough(ds);
+        const text = await new Response(decompressedStream).text();
+        const parsed = JSON.parse(text);
+
+        if (!parsed || !Array.isArray(parsed.sheets)) {
+          throw new Error('Format JSON tidak memiliki array sheets yang valid.');
+        }
+
+        DB = parsed;
+        refreshAllUI();
+        closeImportModal();
+        document.getElementById('headerSubMeta').textContent = `Data Produksi Asli Dimuat (${DB.sheets.length} Sheets)`;
+        showToast(`Berhasil memuat ${DB.sheets.length} sheets dari data Base64 Gzip!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal mendekode Base64 Gzip: ' + err.message, 'error');
+      }
+    }
+
+    function restoreDemoData() {
+      DB = buildSimulatedWorkbook();
+      refreshAllUI();
+      closeImportModal();
+      document.getElementById('headerSubMeta').textContent = '16 Gudang Aktif • Simulasi Realistis Siap Pakai';
+      showToast('Data simulasi Project Surge 3456KM dimuat ulang.', 'success');
+    }
+
+    window.addEventListener('DOMContentLoaded', initDashboard);
+  </script>
+</body>
+</html>
